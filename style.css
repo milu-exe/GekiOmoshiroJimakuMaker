@@ -1,0 +1,501 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #07070c;
+  color: #fff;
+  font-family: 'Hiragino Sans', 'Yu Gothic', 'Meiryo', sans-serif;
+}
+
+body.running {
+  cursor: none;
+}
+
+#stage {
+  position: fixed;
+  inset: 0;
+  display: block;
+}
+
+/* ---------- 起動画面 ---------- */
+#overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 24px;
+  text-align: center;
+  background: radial-gradient(ellipse at center, #1a1030 0%, #07070c 70%);
+  z-index: 10;
+}
+
+#overlay[hidden] {
+  display: none;
+}
+
+.title {
+  margin: 0;
+  font-family: 'Dela Gothic One', sans-serif;
+  font-weight: 400;
+  font-size: clamp(36px, 8vw, 96px);
+  line-height: 1.1;
+  background: linear-gradient(90deg, #ffd23f, #ff4d8d, #3fe0ff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 1px rgba(255, 255, 255, 0.15);
+}
+
+/* inline-block にすると親の background-clip が効かないので単色にする */
+.title .shake {
+  color: #ff3b5c;
+  text-shadow: 0 0 24px rgba(255, 59, 92, 0.7);
+  display: inline-block;
+  animation: shake 0.12s infinite;
+}
+
+@keyframes shake {
+  0% { transform: translate(0, 0) rotate(0); }
+  25% { transform: translate(-3px, 2px) rotate(-3deg); }
+  50% { transform: translate(3px, -2px) rotate(2deg); }
+  75% { transform: translate(-2px, -3px) rotate(-1deg); }
+  100% { transform: translate(2px, 3px) rotate(3deg); }
+}
+
+.lead {
+  margin: 0;
+  font-size: 18px;
+  opacity: 0.85;
+}
+
+#startBtn {
+  font-family: 'Dela Gothic One', sans-serif;
+  font-size: 28px;
+  padding: 14px 56px;
+  border: none;
+  border-radius: 999px;
+  background: #ffd23f;
+  color: #111;
+  cursor: pointer;
+  box-shadow: 0 0 32px rgba(255, 210, 63, 0.5);
+  transition: transform 0.1s;
+}
+
+#startBtn:hover {
+  transform: scale(1.06);
+}
+
+#startBtn:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+.keys {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 15px;
+  opacity: 0.75;
+  line-height: 1.9;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 2em;
+  padding: 0 6px;
+  border: 1px solid #666;
+  border-radius: 4px;
+  background: #222;
+  font-family: monospace;
+}
+
+.note {
+  margin: 0;
+  font-size: 13px;
+  opacity: 0.55;
+}
+
+/* ---------- カメラ ---------- */
+#cam {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* =========================================================
+ * 画面に重ねる UI（カメラ・解析値・会話の履歴・トースト・手入力）
+ *   字幕と同じ「テレビのテロップ・漫画の吹き出し」の見た目にそろえる:
+ *   白い地・太い黒フチ・ずらした黒い影・丸ゴシックの太字・見出しは Dela Gothic One
+ * ========================================================= */
+:root {
+  --ink: #111;
+  --paper: #fff;
+  --pop-yellow: #ffd23f;
+  --pop-pink: #ff4d8d;
+  --pop-cyan: #3fe0ff;
+  --ui-font: 'M PLUS Rounded 1c', 'Hiragino Maru Gothic ProN', 'Yu Gothic', 'Meiryo', sans-serif;
+  --title-font: 'Dela Gothic One', 'M PLUS Rounded 1c', sans-serif;
+}
+
+/* 見出しのステッカー（「こえ」「さっきの話」など） */
+.sticker {
+  display: inline-block;
+  padding: 2px 12px;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  background: var(--pop-yellow);
+  color: var(--ink);
+  font: 400 15px/1.4 var(--title-font);
+  box-shadow: 3px 3px 0 var(--ink);
+  transform: rotate(-2deg);
+}
+
+#camView {
+  position: fixed;
+  right: 16px;
+  bottom: 24px;
+  width: 240px;
+  border-radius: 18px;
+  border: 4px solid var(--ink);
+  box-shadow: 6px 6px 0 var(--ink);
+  background: var(--paper);
+  z-index: 5;
+  pointer-events: none;
+}
+
+#camView[hidden] {
+  display: none;
+}
+
+/* ---------- 解析値表示（D キー） ---------- */
+#hud {
+  position: fixed;
+  top: 14px;
+  left: 14px;
+  width: 340px;
+  max-height: calc(100vh - 28px);
+  overflow: hidden;
+  padding: 10px 14px 12px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 4px solid var(--ink);
+  border-radius: 22px;
+  box-shadow: 7px 7px 0 var(--ink);
+  font: 800 13px/1.5 var(--ui-font);
+  font-variant-numeric: tabular-nums;
+  z-index: 5;
+  pointer-events: none;
+}
+
+#hud[hidden] {
+  display: none;
+}
+
+#hud .sticker {
+  margin: 8px 0 4px;
+}
+
+#hud .sticker:first-child {
+  margin-top: 0;
+}
+
+#hud .row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 22px;
+}
+
+#hud .label {
+  width: 72px;
+  flex: none;
+}
+
+#hud .bar {
+  flex: 1;
+  height: 12px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: #eee;
+  overflow: hidden;
+}
+
+#hud .bar > i {
+  display: block;
+  height: 100%;
+  border-right: 2px solid var(--ink);
+}
+
+#hud .val {
+  width: 64px;
+  flex: none;
+  text-align: right;
+}
+
+#hud .chip {
+  padding: 0 10px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+}
+
+#hud .words {
+  margin-top: 6px;
+  line-height: 1.6;
+  word-break: break-all;
+}
+
+#hud .words small {
+  opacity: 0.55;
+  font-size: 11px;
+  margin-right: 4px;
+}
+
+/* ---------- 設定画面（S キー） ---------- */
+#settings {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  width: min(560px, 92vw);
+  transform: translateX(-50%);
+  padding: 12px 20px 16px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 4px solid var(--ink);
+  border-radius: 24px;
+  box-shadow: 7px 7px 0 var(--ink);
+  font: 800 15px/1.5 var(--ui-font);
+  font-variant-numeric: tabular-nums;
+  z-index: 7;
+}
+
+#settings[hidden] {
+  display: none;
+}
+
+body.running.settings-open {
+  cursor: auto;
+}
+
+#settings .meter {
+  position: relative;
+  height: 22px;
+  margin: 10px 0 4px;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  background: #eee;
+  overflow: hidden;
+}
+
+#settings .meter .now {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-right: 3px solid var(--ink);
+}
+
+#settings .mark {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 5px;
+  margin-left: -2px;
+  border: 1px solid var(--ink);
+}
+
+#settings .bubble {
+  background: #ffd23f;
+}
+
+#settings .jagged {
+  background: #ff3b3b;
+}
+
+#settings .meter-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+#settings .meter-label em {
+  font-style: normal;
+}
+
+#settings .dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin: 0 3px 0 8px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+}
+
+#settings .setting {
+  display: block;
+  margin-top: 10px;
+}
+
+#settings .name {
+  display: flex;
+  justify-content: space-between;
+}
+
+#settings .name em {
+  font-style: normal;
+  padding: 0 10px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--pop-yellow);
+}
+
+#settings input[type='range'] {
+  width: 100%;
+  accent-color: var(--pop-pink);
+  cursor: pointer;
+}
+
+#settings .buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+#settings button {
+  padding: 4px 18px;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+  font: 400 15px var(--title-font);
+  cursor: pointer;
+}
+
+#settings button.close {
+  background: var(--pop-yellow);
+}
+
+/* ---------- 手入力フォーム ---------- */
+#textForm {
+  position: fixed;
+  left: 50%;
+  bottom: 32px;
+  width: min(720px, 90vw);
+  transform: translateX(-50%);
+  z-index: 6;
+}
+
+#textForm[hidden] {
+  display: none;
+}
+
+#textInput {
+  width: 100%;
+  padding: 12px 22px;
+  font: 800 22px var(--ui-font);
+  border: 4px solid var(--ink);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 6px 6px 0 var(--ink);
+  outline: none;
+}
+
+/* ---------- トースト ---------- */
+#toast {
+  position: fixed;
+  left: 50%;
+  top: 18px;
+  transform: translateX(-50%) rotate(-1.5deg);
+  padding: 6px 22px;
+  border: 4px solid var(--ink);
+  border-radius: 999px;
+  background: var(--pop-yellow);
+  color: var(--ink);
+  box-shadow: 5px 5px 0 var(--ink);
+  font: 400 18px/1.4 var(--title-font);
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+  z-index: 20;
+}
+
+#toast.show {
+  opacity: 1;
+}
+
+/* ---------- 右上の会話の履歴（L キー）: 漫画の吹き出しを並べる ---------- */
+#log {
+  position: fixed;
+  top: 14px;
+  right: 18px;
+  width: 26vw;
+  max-height: calc(100vh - 28px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: flex-end; /* あふれたら古い発言（上）から見えなくなる */
+  gap: 14px;
+  overflow: hidden;
+  z-index: 4;
+  pointer-events: none;
+}
+
+#log[hidden] {
+  display: none;
+}
+
+#log .sticker {
+  align-self: flex-start;
+  font-size: clamp(14px, 1.2vw, 22px);
+}
+
+.log-item {
+  --fill: #fff;
+  --line: #111;
+  position: relative;
+  max-width: 100%;
+  padding: 6px 16px;
+  background: var(--fill);
+  color: var(--text, #111);
+  border: 4px solid var(--line);
+  border-radius: 20px;
+  box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.55);
+  font: 900 clamp(16px, 1.5vw, 28px) / 1.45 var(--ui-font);
+  overflow-wrap: anywhere; /* 日本語はどこでも折り返し、英単語はなるべく途中で切らない */
+  transform: rotate(0.6deg);
+  transition: opacity 0.5s;
+}
+
+.log-item:nth-child(odd) {
+  transform: rotate(-0.6deg);
+}
+
+/* 吹き出しのしっぽ（右下） */
+.log-item::after {
+  content: '';
+  position: absolute;
+  right: 22px;
+  bottom: -14px;
+  width: 16px;
+  height: 16px;
+  background: var(--fill);
+  border-right: 4px solid var(--line);
+  border-bottom: 4px solid var(--line);
+  transform: skewX(35deg) rotate(45deg);
+}
+
+/* 古い発言は少し小さく、最新の発言をいちばん目立たせる */
+.log-item:not(:last-child) {
+  font-size: clamp(14px, 1.25vw, 23px);
+}
